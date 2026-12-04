@@ -103,6 +103,10 @@
     </div>
     <div id="summary" class="metrics" aria-label="Scan summary"></div>
     <p id="status" class="status" role="status" aria-live="polite">Choose a folder or run the sample scan to see results here.</p>
+    <details class="allow-panel" id="scan-coverage" hidden>
+      <summary>What was skipped?</summary>
+      <ul id="skip-reasons"></ul>
+    </details>
     <div id="findings" hidden>
       <label class="filter" for="severity">Filter by severity <select id="severity"><option value="">All severities</option><option>High</option><option>Medium</option></select></label>
       <div class="table-wrap"><table><thead><tr><th scope="col">Severity</th><th scope="col">Rule</th><th scope="col">File</th><th scope="col">Line</th></tr></thead><tbody id="rows"></tbody></table></div>

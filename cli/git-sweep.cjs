@@ -34,11 +34,12 @@ function files(raw) {
   return entries;
 }
 
-function blob(oid) {
+function blob(oid, onSkip = () => {}) {
   const size = Number(text('cat-file','-s',oid));
-  if (size > maxSize) return null;
+  if (size > maxSize) { onSkip('tooLarge'); return null; }
   const value = text('cat-file','blob',oid);
-  return /[\0\uFFFD]/.test(value) ? null : value;
+  if (/[\0\uFFFD]/.test(value)) { onSkip('nonText'); return null; }
+  return value;
 }
 
 function allowlist() {
@@ -76,7 +77,9 @@ function inspect(entries,allow,findings,commit,seen,stats) {
     const key = entry.path+'\0'+entry.oid;
     if (seen?.has(key)) continue;
     seen?.add(key);
-    const source = skip(entry.path,0) ? null : blob(entry.oid);
+    const reason = entry.path === configPath ? 'configuration' : skip(entry.path,0);
+    if (reason) { stats.skipReasons[reason]++; stats.skipped++; continue; }
+    const source = blob(entry.oid,reason => stats.skipReasons[reason]++);
     if (source === null) {stats.skipped++;continue;}
     stats.scanned++;
     const matches = scan(entry.path,source,Infinity,allow,commit ? undefined : stagedLines(entry.path),() => stats.skippedLines++);
@@ -110,7 +113,7 @@ function main() {
   if (command === 'install-hook') return install();
 
   const findings = [];
-  const stats = {scanned:0,skipped:0,skippedLines:0};
+  const stats = {scanned:0,skipped:0,skippedLines:0,skipReasons:{excluded:0,tooLarge:0,nonText:0,configuration:0}};
   const allow = allowlist();
   let shallow = false;
   if (command === 'staged') {
@@ -135,6 +138,8 @@ function main() {
       console.error(commit+JSON.stringify(match.path)+':'+match.line+'  '+match.severity+'  '+match.rule);
     }
     console.error(stats.scanned+' scanned, '+stats.skipped+' skipped, '+findings.length+' findings.');
+    const {excluded,tooLarge,nonText,configuration} = stats.skipReasons;
+    if (stats.skipped) console.error('Skipped files: '+excluded+' excluded, '+tooLarge+' over 2 MB, '+nonText+' binary or unsupported encoding, '+configuration+' configuration.');
     if (stats.skippedLines) console.error(stats.skippedLines+' oversized lines skipped.');
     if (incomplete) console.error('Staged scan incomplete. Review or split oversized staged lines before committing.');
     if (shallow) console.error('Shallow repository. History is limited to locally available commits.');

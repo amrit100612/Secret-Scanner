@@ -68,9 +68,13 @@ async function run(files, demo=false) {
   severity.value = '';
   renderRows();
   byId('summary').replaceChildren();
+  byId('scan-coverage').hidden = true;
+  byId('scan-coverage').open = false;
+  byId('skip-reasons').replaceChildren();
   byId('export').disabled = true;
   for (const control of controls) control.disabled = true;
-  let scanned = 0, skipped = 0, unreadable = 0, skippedLines = 0, processed = 0;
+  let scanned = 0, unreadable = 0, skippedLines = 0, processed = 0;
+  const skipReasons = {excluded:0,tooLarge:0,nonText:0,configuration:0};
   let lastYield = Date.now();
   let activeAllowlist = demo ? [] : loadedAllowlist;
   allowButton.disabled = true;
@@ -96,10 +100,14 @@ async function run(files, demo=false) {
       }
       const path = file.webkitRelativePath || file.name;
       const relative = file.webkitRelativePath ? path.slice(path.indexOf('/')+1) : path;
-      if (relative === configName || SecretSweep.skip(path,file.size)) { skipped++; continue; }
+      const reason = relative === configName ? 'configuration' : SecretSweep.skip(relative,file.size);
+      if (reason) {
+        skipReasons[reason === 'too large' ? 'tooLarge' : reason]++;
+        continue;
+      }
       try {
         const source = await file.text();
-        if (source.includes('\0') || source.includes('\uFFFD')) { skipped++; continue; }
+        if (source.includes('\0') || source.includes('\uFFFD')) { skipReasons.nonText++; continue; }
         for (const match of SecretSweep.scan(relative,source,limit-findings.length,activeAllowlist ?? [],undefined,() => skippedLines++)) {
           findings.push({...match,path});
         }
@@ -108,8 +116,26 @@ async function run(files, demo=false) {
         unreadable++;
       }
     }
-    coverage = {scanned,skipped,unreadable,skippedLines,processed,selected:files.length,limitReached:findings.length >= limit};
-    const stats = [scanned + ' scanned', skipped + ' skipped', findings.length + ' findings'];
+    const skipped = Object.values(skipReasons).reduce((sum,count) => sum+count,0);
+    const unprocessed = files.length - processed;
+    coverage = {scanned,skipped,unreadable,skippedLines,processed,selected:files.length,limitReached:findings.length >= limit,skipReasons,unprocessed};
+    const reasons = [
+      [skipReasons.excluded,'excluded by file or folder rules'],
+      [skipReasons.tooLarge,'over the 2 MB file limit'],
+      [skipReasons.nonText,'binary or unsupported text encoding'],
+      [skipReasons.configuration,'used as scan configuration'],
+      [unreadable,'could not be read'],
+      [unprocessed,'not reached before the findings limit'],
+      [skippedLines,'oversized lines skipped']
+    ];
+    for (const [count,description] of reasons) {
+      if (!count) continue;
+      const item = document.createElement('li');
+      item.textContent = count + ' ' + description;
+      byId('skip-reasons').append(item);
+    }
+    byId('scan-coverage').hidden = !reasons.some(([count]) => count);
+    const stats = [scanned + ' scanned', skipped + ' skipped', findings.length + (findings.length === 1 ? ' finding' : ' findings')];
     if (unreadable) stats.push(unreadable + ' unreadable');
     if (skippedLines) stats.push(skippedLines + ' oversized lines skipped');
     for (const stat of stats) {
@@ -120,7 +146,7 @@ async function run(files, demo=false) {
     status.textContent = findings.length >= limit
       ? 'Stopped at 1,000 findings. Scan a smaller folder to see the remaining results.'
       : scanned === 0 ? 'No readable text files were scanned.'
-      : findings.length ? 'Review the matched lines in your local editor.' : 'No matches for the active rules in the scanned files.';
+      : findings.length ? 'Review the matched lines in your local editor.' : 'No secrets matched the active rules in the content scanned.';
     renderRows();
     byId('export').disabled = false;
   } finally {

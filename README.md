@@ -18,7 +18,7 @@ It looks for common API keys, access tokens, private keys, and passwords in plac
 
 Your files stay in your browser. Use the **Severity** filter to focus on High findings or click **Export JSON** to save the report.
 
-**What if I get 0 findings?** The scanner found no matches in the files it checked. It skips binary files, some folders such as `node_modules`, and files larger than 2 MB. Lines over 4,096 characters are skipped and counted in the summary and JSON report. Staged scans exit with an error when an added or changed line exceeds this limit.
+**What if I get 0 findings?** The scanner found no matches in the files it checked. It skips binary files, some folders such as `node_modules`, and files larger than 2 MB. Expand **What was skipped?** to see why items were skipped. The JSON report includes the same breakdown. Lines over 4,096 characters are skipped and counted in the summary and JSON report. Staged scans exit with an error when an added or changed line exceeds this limit.
 
 ## Use Secret Sweep as a skill
 
@@ -62,4 +62,4 @@ Store local secrets in `.env.local` or a folder named `secrets/`. This repo's `.
 
 ## Run the tests
 
-Open a terminal in the project folder and run `npm test`.
+Run `npm test` for the CLI, offline page, and labelled detection cases. The detection test reports missed synthetic secrets and false alerts. For the Chromium test, run `npm ci`, `npx playwright install chromium`, and `npm run test:browser`. GitHub Actions runs both checks on pushes and pull requests.

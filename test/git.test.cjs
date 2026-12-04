@@ -40,10 +40,15 @@ test('hook blocks newly staged high findings, respects exact allowlists, and his
     git('rm','-f','old.txt');
     git('commit','-qm','removed');
     put('long.txt','A'.repeat(4097)+'\n');
-    git('add','long.txt');
+    put('archive.zip','sample');
+    put('binary.dat',Buffer.from([0,8,0]));
+    put('oversized.txt',' '.repeat(2_000_001));
+    git('add','long.txt','archive.zip','binary.dat','oversized.txt');
     const incomplete = node('staged','--json');
     assert.equal(incomplete.status,2,incomplete.stderr);
-    assert.equal(JSON.parse(incomplete.stdout).skippedLines,1);
+    const report = JSON.parse(incomplete.stdout);
+    assert.equal(report.skippedLines,1);
+    assert.deepEqual(report.skipReasons,{excluded:1,tooLarge:1,nonText:1,configuration:0});
     const history=node('history','--json');
     assert.equal(history.status,1,history.stderr);
     assert.ok(JSON.parse(history.stdout).findings.some(x=>x.commit===first&&x.path==='old.txt'));
