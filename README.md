@@ -1,50 +1,44 @@
 # Secret Sweep
 
-**Catch secrets before you commit them.**
+Secret Sweep helps you find passwords, API keys, tokens, and private keys that may have been left in your code. For example, if you forget to remove a test API key before sharing your code, the scanner can show you which file and line to check.
 
-**[Try the live demo](https://secret-scanner-git.vercel.app/)**
+## Start here
 
-Imagine you add an API key to a file while testing your app. A few days later, you forget it is there and get ready to push your code to GitHub. Secret Sweep can point you to the file and line before that key gets shared.
+1. Open the [live dashboard](https://secret-scanner-git.vercel.app/).
+2. Click **Run sample scan**. You should see three findings from demo files.
+3. Click **Choose folder** to scan your own project, or **Choose files** to check a few files.
 
-It looks for common API keys, access tokens, private keys, and passwords in places like `.env` files. A finding tells you **where to look** and **what the scanner found**, while keeping the secret itself out of the report.
+The live dashboard needs no install. Your files are scanned in your browser and stay on your device.
 
-## Try it in your browser
+## Read your results
 
-1. Download or clone this project and open a terminal in the project folder. You need **Node.js 22 or newer**.
-2. Run `npm run build:offline`.
-3. Open `dist/secret-sweep.html` in your browser.
-4. Click **Try sample scan**. You should see three findings from demo files: a GitHub token, a private key, and a sensitive `.env` value.
-5. Click **Choose folder** to scan your own project.
+- **High** means the scanner matched a pattern such as a known token format or a private-key header. **Medium** means it found something that looks like a password or another credential.
+- A **finding** shows what matched and where. Open the file at the shown line to check whether the value is real. **Export JSON** saves these details and skips the secret value itself.
+- **0 findings** means the rules found no matches in the content they checked. Open **What was skipped?** to see gaps in coverage. The browser skips items such as binary files, files over 2 MB, and lines over 4,096 characters.
 
-Your files stay in your browser. Use the **Severity** filter to focus on High findings or click **Export JSON** to save the report.
+The browser checks the files you select. Use the Git commands below to check earlier commits.
 
-**What if I get 0 findings?** The scanner found no matches in the files it checked. It skips binary files, some folders such as `node_modules`, and files larger than 2 MB. Expand **What was skipped?** to see why items were skipped. The JSON report includes the same breakdown. Lines over 4,096 characters are skipped and counted in the summary and JSON report. Staged scans exit with an error when an added or changed line exceeds this limit.
+## Check your code with Git
 
-## Use Secret Sweep as a skill
+Install **Git** and **Node.js 22 or newer**. Clone or download this repository, then open a terminal in the Git project you want to check. Replace `/path/to/Secret-Scanner` in these examples with the full path where you saved Secret Sweep.
 
-Add [the Secret Sweep skill](.agents/skills/secret-sweep/SKILL.md) to your coding assistant. In Codex, ask the skill installer to install `.agents/skills/secret-sweep` from `amrit100612/Secret-Scanner-`. Keep a local checkout of this repo and tell the assistant where it is.
-
-Open the repo you want to check and ask **“Use $secret-sweep to scan my staged changes.”**
-
-## Use it with Git
-
-Install Git and open a terminal in the project you want to scan. Replace the example path below with the location of `cli/git-sweep.cjs` on your computer.
-
-| Command | What it does |
-| --- | --- |
-| `staged` | Checks the new or changed lines you marked for your next commit with `git add`. |
-| `install-hook` | Runs that check before each commit. High findings stop the commit, and Medium findings are reported. If a pre-commit hook already exists, the installer leaves it in place. |
-| `history` | Checks the commits available on your computer. It can find a secret in an older version of a file, even if you later deleted the file. |
-
-```powershell
-node "C:/Tools/secret-sweep/cli/git-sweep.cjs" staged
-node "C:/Tools/secret-sweep/cli/git-sweep.cjs" install-hook
-node "C:/Tools/secret-sweep/cli/git-sweep.cjs" history --json
+```sh
+node "/path/to/Secret-Scanner/cli/git-sweep.cjs" staged
+node "/path/to/Secret-Scanner/cli/git-sweep.cjs" install-hook
+node "/path/to/Secret-Scanner/cli/git-sweep.cjs" history
 ```
 
-## Ignore a known test value
+| Command | When to use it |
+| --- | --- |
+| `staged` | After `git add`, check the new or changed lines that will go into your next commit. |
+| `install-hook` | Set up Git to run that check before each commit. High matches stop the commit. An existing hook stays in place. |
+| `history` | Check older commits available on your computer, including versions of files you later deleted. |
 
-Sometimes a fake token in a test file looks like a real one. To ignore a specific rule for that file, create `.secretsweep.json` in the top folder of the project you want to scan.
+Add `--json` to `staged` or `history` to get a JSON report. Exit code `0` means no High matches, `1` means a High match, and `2` means the scan could not finish, such as when a staged line is too long.
+
+## Ignore a known fake secret
+
+If a test file contains a fake token, create `.secretsweep.json` in the top folder of the project you are scanning.
 
 ```json
 {
@@ -54,12 +48,16 @@ Sometimes a fake token in a test file looks like a real one. To ignore a specifi
 }
 ```
 
-Use the exact file path and copy the rule name from the scan results. This example ignores GitHub token matches in `tests/fixtures/demo.js`. The website reads the file when you choose the project folder. To use it in the pre-commit check, stage it with `git add .secretsweep.json`.
+Use the exact file path and rule name from your report. This example ignores GitHub token matches in that one file. The dashboard reads the config when you select the project folder. Run `git add .secretsweep.json` to use it in your next pre-commit check.
 
-## Keep secrets out of Git
+If you find a real secret that was already shared, revoke or replace it with the service that issued it. Deleting the line leaves older Git commits intact.
 
-Store local secrets in `.env.local` or a folder named `secrets/`. This repo's `.gitignore` also covers common private-key files. If Git already tracks a file, adding it to `.gitignore` does not remove it or erase older copies. If a real key has been pushed, revoke or rotate it with the service that issued it.
+## Use the Codex skill
 
-## Run the tests
+Install [the Secret Sweep skill](.agents/skills/secret-sweep/SKILL.md) by asking Codex to install `.agents/skills/secret-sweep` from `amrit100612/Secret-Scanner`. Keep a local copy of this repository for the CLI, then open the project you want to check and ask **“Use $secret-sweep to scan my staged changes.”**
 
-Run `npm test` for the CLI, offline page, and labelled detection cases. The detection test reports missed synthetic secrets and false alerts. For the Chromium test, run `npm ci`, `npx playwright install chromium`, and `npm run test:browser`. GitHub Actions runs both checks on pushes and pull requests.
+## Run offline or work on the project
+
+- Run `npm run build:offline` from this repository, then open `dist/secret-sweep.html` in your browser.
+- Run `npm test` for the automated checks. For the browser test, run `npm ci`, `npx playwright install chromium`, then `npm run test:browser`.
+- Open a pull request for changes to `main`. The GitHub **Tests** check must pass before merging. Vercel deploys from `main`.
